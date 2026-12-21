@@ -7,7 +7,7 @@ export default {
         return Response.json({ error: "Method not allowed" }, { status: 405 });
       }
       try {
-        const { prompt, model = "gemini-2.5-flash" } = await request.json();
+        const { prompt, model = "gemini-3.5-flash-lite" } = await request.json();
         if (!env.GEMINI_API_KEY) {
           return Response.json({ error: "GEMINI_API_KEY belum diset di Worker." }, { status: 500 });
         }
@@ -15,7 +15,16 @@ export default {
           return Response.json({ error: "Prompt kosong." }, { status: 400 });
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+        const modelMap = {
+          "gemini-2.5-flash": "gemini-3.5-flash-lite",
+          "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+          "models/gemini-2.5-flash": "gemini-3.5-flash-lite",
+          "models/gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+        };
+        const cleanModel = String(model).replace(/^models\//, "");
+        const resolvedModel = modelMap[model] || modelMap[cleanModel] || cleanModel;
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(resolvedModel)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
         const r = await fetch(apiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
