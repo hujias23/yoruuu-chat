@@ -1,0 +1,7 @@
+name = "yoruuu-chat"
+main = "src/index.js"
+compatibility_date = "2026-12-21"
+
+[assets]
+directory = "."
+binding = "ASSETS"
