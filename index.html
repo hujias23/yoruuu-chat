@@ -208,6 +208,8 @@
     const previewName = document.getElementById("previewName");
     const removeImgBtn = document.getElementById("removeImgBtn");
 
+    const MAX_PICK_BYTES = 50 * 1024 * 1024; // Izinkan pilih sampai 50 MB
+    const MAX_SIDE = 2560; // Batas sisi terpanjang sebelum encode
     let selectedImage = null;
 
     function addBubble(text, role, imageUrl = null) {
@@ -237,31 +239,78 @@
       previewName.textContent = "";
     }
 
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          let { width, height } = img;
+          const longest = Math.max(width, height);
+          if (longest > MAX_SIDE) {
+            const scale = MAX_SIDE / longest;
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Kompres bertahap kalau hasil base64 masih kebesaran
+          let quality = 0.86;
+          let dataUrl = canvas.toDataURL("image/jpeg", quality);
+          while (dataUrl.length > 5_500_000 && quality > 0.5) {
+            quality -= 0.1;
+            dataUrl = canvas.toDataURL("image/jpeg", quality);
+          }
+
+          const base64 = dataUrl.split(",")[1];
+          resolve({
+            mimeType: "image/jpeg",
+            data: base64,
+            dataUrl,
+            approxKB: Math.round((base64.length * 3) / 4 / 1024)
+          });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Gagal memuat gambar."));
+        };
+        img.src = objectUrl;
+      });
+    }
+
     attachBtn.addEventListener("click", () => fileInput.click());
     removeImgBtn.addEventListener("click", clearSelectedImage);
 
-    fileInput.addEventListener("change", () => {
+    fileInput.addEventListener("change", async () => {
       const file = fileInput.files?.[0];
       if (!file) return;
-      if (file.size > 4 * 1024 * 1024) {
-        statusEl.textContent = "Gambar terlalu besar (maks 4 MB)";
+      if (file.size > MAX_PICK_BYTES) {
+        statusEl.textContent = "File di atas 50 MB";
         clearSelectedImage();
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        const base64 = String(dataUrl).split(",")[1];
+
+      statusEl.textContent = "Mengompres gambar...";
+      try {
+        const compressed = await compressImageFile(file);
         selectedImage = {
-          mimeType: file.type || "image/jpeg",
-          data: base64,
-          dataUrl
+          mimeType: compressed.mimeType,
+          data: compressed.data,
+          dataUrl: compressed.dataUrl
         };
-        previewImg.src = dataUrl;
-        previewName.textContent = file.name;
+        previewImg.src = compressed.dataUrl;
+        previewName.textContent = `${file.name} (~${compressed.approxKB} KB)`;
         previewBar.classList.add("show");
-      };
-      reader.readAsDataURL(file);
+        statusEl.textContent = "Siap dipakai";
+      } catch (err) {
+        statusEl.textContent = err.message || "Gagal memproses gambar";
+        clearSelectedImage();
+      }
     });
 
     inputEl.addEventListener("input", () => {
@@ -278,10 +327,9 @@
       const prompt = inputEl.value.trim();
       if (!prompt && !selectedImage) return;
 
-      const imageToSend = selectedImage ? {
-        mimeType: selectedImage.mimeType,
-        data: selectedImage.data
-      } : null;
+      const imageToSend = selectedImage
+        ? { mimeType: selectedImage.mimeType, data: selectedImage.data }
+        : null;
       const previewToShow = selectedImage?.dataUrl || null;
 
       addBubble(prompt || "(Gambar)", "user", previewToShow);
@@ -314,6 +362,5 @@
         inputEl.focus();
       }
     });
-  </script>
-</body>
-</html>
+                 </script>
+                 
