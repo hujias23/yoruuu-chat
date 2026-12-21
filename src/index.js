@@ -16,13 +16,15 @@ export default {
         }
 
         const modelMap = {
-          "gemini-2.5-flash": "gemini-3.5-flash-lite",
-          "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
-          "models/gemini-2.5-flash": "gemini-3.5-flash-lite",
-          "models/gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
-        };
-        const cleanModel = String(model).replace(/^models\//, "");
-        const resolvedModel = modelMap[model] || modelMap[cleanModel] || cleanModel;
+  "gemini-2.5-flash": "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+  "models/gemini-2.5-flash": "gemini-3.5-flash-lite",
+  "models/gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+  "gemini-4-argon": "gemini-4-carbon",
+  "models/gemini-4-argon": "gemini-4-carbon",
+};
+const cleanModel = String(model).replace(/^models\//, "");
+const resolvedModel = modelMap[model] || modelMap[cleanModel] || cleanModel;
 
         const parts = [];
         if (prompt) parts.push({ text: prompt });
