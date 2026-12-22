@@ -16,43 +16,47 @@ export default {
         }
 
         const modelMap = {
-  "gemini-2.5-flash": "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
-  "models/gemini-2.5-flash": "gemini-3.5-flash-lite",
-  "models/gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
-  "gemini-4-argon": "gemini-4-carbon",
-  "models/gemini-4-argon": "gemini-4-carbon",
-};
-const cleanModel = String(model).replace(/^models\//, "");
-const resolvedModel = modelMap[model] || modelMap[cleanModel] || cleanModel;
+          "gemini-2.5-flash": "gemini-3.5-flash-lite",
+          "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+          "gemini-4-argon": "gemini-4-carbon"
+        };
+        const cleanModel = String(model).replace(/^models\//, "");
+        const resolvedModel = modelMap[cleanModel] || cleanModel;
 
         const parts = [];
         if (prompt) parts.push({ text: prompt });
         if (image?.data && image?.mimeType) {
-          parts.push({
-            inline_data: {
-              mime_type: image.mimeType,
-              data: image.data
-            }
-          });
+          parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(resolvedModel)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-        const r = await fetch(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts }]
-          })
-        });
+        const callGemini = (m) => fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": env.GEMINI_API_KEY
+            },
+            body: JSON.stringify({ contents: [{ parts }] })
+          }
+        );
+
+        const backup = "gemini-3.5-flash-lite";
+        let r = await callGemini(resolvedModel);
+        let note = "";
+
+        if ((r.status === 429 || r.status === 503) && resolvedModel !== backup) {
+          note = `\n\n(${resolvedModel} gagal, kode ${r.status}. Dijawab oleh ${backup}.)`;
+          r = await callGemini(backup);
+        }
 
         const json = await r.json();
         if (!r.ok) {
-          return Response.json({ error: json.error?.message || "Gagal memanggil Gemini API." }, { status: r.status });
+          return Response.json({ error: `[${r.status}] ${json.error?.message || "Gagal memanggil Gemini API."}` }, { status: r.status });
         }
 
         const reply = json.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || "").join("") || "(Kosong)";
-        return Response.json({ reply });
+        return Response.json({ reply: reply + note });
       } catch (err) {
         return Response.json({ error: err.message || "Terjadi kesalahan." }, { status: 500 });
       }
