@@ -51,7 +51,7 @@ const resolvedModel = modelMap[model] || modelMap[cleanModel] || cleanModel;
           return Response.json({ error: json.error?.message || "Gagal memanggil Gemini API." }, { status: r.status });
         }
 
-        const reply = json.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "(Kosong)";
+        const reply = json.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || "").join("") || "(Kosong)";
         return Response.json({ reply });
       } catch (err) {
         return Response.json({ error: err.message || "Terjadi kesalahan." }, { status: 500 });
